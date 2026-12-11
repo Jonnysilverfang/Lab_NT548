@@ -1,0 +1,30 @@
+Resources:
+  lab1_VPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.1.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+      - Key: Name
+        Value: lab1-vpc
+
+  publicsubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref lab1_VPC
+      CidrBlock: 10.1.1.0/24
+      AvailabilityZone: ap-southeast-1a
+      Tags:
+      - Key: Name
+        Value: lab1-public-subnet
+
+  privatesubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref lab1_VPC
+      CidrBlock: 10.1.2.0/24
+      AvailabilityZone: ap-southeast-1a
+      Tags:
+      - Key: Name
+        Value: lab1-private-subnet
