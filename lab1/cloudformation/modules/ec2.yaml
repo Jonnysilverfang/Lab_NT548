@@ -1,0 +1,68 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Module 3 - EC2: Public EC2 Instance & Private EC2 Instance"
+
+Parameters:
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Key Pair de SSH vao EC2
+  PublicSubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: ID cua Public Subnet nhan tu Module VPC
+  PrivateSubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: ID cua Private Subnet nhan tu Module VPC
+  PublicSgId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: ID cua Public SG nhan tu Module Security Groups
+  PrivateSgId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: ID cua Private SG nhan tu Module Security Groups
+  InstanceType:
+    Type: String
+    Default: t3.micro
+  LatestAmiId:
+    Type: "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>"
+    Default: "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+
+Resources:
+  publicEC2:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyName
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          AssociatePublicIpAddress: true
+          SubnetId: !Ref PublicSubnetId
+          GroupSet:
+            - !Ref PublicSgId
+      Tags:
+        - Key: Name
+          Value: lab1-public-ec2
+
+  privateEC2:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyName
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          AssociatePublicIpAddress: false
+          SubnetId: !Ref PrivateSubnetId
+          GroupSet:
+            - !Ref PrivateSgId
+      Tags:
+        - Key: Name
+          Value: lab1-private-ec2
+
+Outputs:
+  PublicEC2Id:
+    Value: !Ref publicEC2
+  PublicEC2PublicIP:
+    Value: !GetAtt publicEC2.PublicIp
+  PrivateEC2Id:
+    Value: !Ref privateEC2
+  PrivateEC2PrivateIP:
+    Value: !GetAtt privateEC2.PrivateIp

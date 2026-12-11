@@ -1,0 +1,63 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Module 2 - Security Groups: Public EC2 SG & Private EC2 SG"
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: ID cua VPC nhan tu Module VPC
+  AllowedSshCidr:
+    Type: String
+    Description: IP cua nguoi dung duoc phep SSH vao Public EC2
+
+Resources:
+  sglab1:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow SSH from specific user IP and HTTP traffic
+      GroupName: lab1-public-sg
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref AllowedSshCidr
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+      SecurityGroupEgress:
+        - IpProtocol: "-1"
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: lab1-public-sg
+
+  privatesglab1:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow SSH and ICMP only from Public EC2
+      GroupName: lab1-private-sg
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          SourceSecurityGroupId: !Ref sglab1
+        - IpProtocol: icmp
+          FromPort: -1
+          ToPort: -1
+          SourceSecurityGroupId: !Ref sglab1
+      SecurityGroupEgress:
+        - IpProtocol: "-1"
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: lab1-private-sg
+
+Outputs:
+  PublicSgId:
+    Description: ID cua Public EC2 Security Group
+    Value: !Ref sglab1
+  PrivateSgId:
+    Description: ID cua Private EC2 Security Group
+    Value: !Ref privatesglab1

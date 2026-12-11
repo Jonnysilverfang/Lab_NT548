@@ -1,0 +1,148 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Module 1 - VPC: VPC, Default SG, Public/Private Subnets, IGW, NAT Gateway, Route Tables"
+
+Parameters:
+  VpcCidr:
+    Type: String
+    Default: 10.1.0.0/16
+  PublicSubnetCidr:
+    Type: String
+    Default: 10.1.1.0/24
+  PrivateSubnetCidr:
+    Type: String
+    Default: 10.1.2.0/24
+  AvailabilityZone:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Default: ap-southeast-1a
+
+Resources:
+  lab1VPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: lab1-vpc
+
+  defaultSG:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !GetAtt lab1VPC.DefaultSecurityGroup
+      IpProtocol: "-1"
+      SourceSecurityGroupId: !GetAtt lab1VPC.DefaultSecurityGroup
+      Description: Managed Default Security Group for VPC
+
+  publicsubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref lab1VPC
+      CidrBlock: !Ref PublicSubnetCidr
+      AvailabilityZone: !Ref AvailabilityZone
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: Name
+          Value: lab1-public-subnet
+
+  privatesubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref lab1VPC
+      CidrBlock: !Ref PrivateSubnetCidr
+      AvailabilityZone: !Ref AvailabilityZone
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: lab1-private-subnet
+
+  igw:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: lab1-igw
+
+  attachigw:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref lab1VPC
+      InternetGatewayId: !Ref igw
+
+  EIP:
+    Type: AWS::EC2::EIP
+    DependsOn: attachigw
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: lab1-nat-eip
+
+  natgw:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt EIP.AllocationId
+      SubnetId: !Ref publicsubnet
+      Tags:
+        - Key: Name
+          Value: lab1-nat
+
+  privateRT:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref lab1VPC
+      Tags:
+        - Key: Name
+          Value: lab1-private-rt
+
+  privateRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref privateRT
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref natgw
+
+  privateSubnetAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref privatesubnet
+      RouteTableId: !Ref privateRT
+
+  publicRT:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref lab1VPC
+      Tags:
+        - Key: Name
+          Value: lab1-public-rt
+
+  publicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: attachigw
+    Properties:
+      RouteTableId: !Ref publicRT
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref igw
+
+  publicSubnetAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref publicsubnet
+      RouteTableId: !Ref publicRT
+
+Outputs:
+  VpcId:
+    Description: ID cua VPC
+    Value: !Ref lab1VPC
+  DefaultSecurityGroupId:
+    Description: ID cua Default Security Group
+    Value: !GetAtt lab1VPC.DefaultSecurityGroup
+  PublicSubnetId:
+    Description: ID cua Public Subnet
+    Value: !Ref publicsubnet
+  PrivateSubnetId:
+    Description: ID cua Private Subnet
+    Value: !Ref privatesubnet
+  NatGatewayPublicIP:
+    Description: Public IP cua NAT Gateway
+    Value: !Ref EIP

@@ -1,30 +1,227 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "NT548 Lab 01 - VPC, Subnets, IGW, Default SG, NAT Gateway, Route Tables, Security Groups, EC2"
+
+Parameters:
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Default: keylab1
+    Description: Key Pair de SSH vao EC2
+  AllowedSshCidr:
+    Type: String
+    Default: 171.250.165.144/32
+    Description: IP cua nguoi dung duoc phep SSH vao Public EC2
+  AvailabilityZone:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Default: ap-southeast-1a
+    Description: Availability Zone cho Subnets
+  LatestAmiId:
+    Type: "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>"
+    Default: "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+
 Resources:
-  lab1_VPC:
+  lab1VPC:
     Type: AWS::EC2::VPC
     Properties:
       CidrBlock: 10.1.0.0/16
       EnableDnsSupport: true
       EnableDnsHostnames: true
       Tags:
-      - Key: Name
-        Value: lab1-vpc
+        - Key: Name
+          Value: lab1-vpc
+
+  defaultSG:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !GetAtt lab1VPC.DefaultSecurityGroup
+      IpProtocol: "-1"
+      SourceSecurityGroupId: !GetAtt lab1VPC.DefaultSecurityGroup
+      Description: Managed Default Security Group for VPC
 
   publicsubnet:
     Type: AWS::EC2::Subnet
     Properties:
-      VpcId: !Ref lab1_VPC
+      VpcId: !Ref lab1VPC
       CidrBlock: 10.1.1.0/24
-      AvailabilityZone: ap-southeast-1a
+      AvailabilityZone: !Ref AvailabilityZone
+      MapPublicIpOnLaunch: true
       Tags:
-      - Key: Name
-        Value: lab1-public-subnet
+        - Key: Name
+          Value: lab1-public-subnet
 
   privatesubnet:
     Type: AWS::EC2::Subnet
     Properties:
-      VpcId: !Ref lab1_VPC
+      VpcId: !Ref lab1VPC
       CidrBlock: 10.1.2.0/24
-      AvailabilityZone: ap-southeast-1a
+      AvailabilityZone: !Ref AvailabilityZone
+      MapPublicIpOnLaunch: false
       Tags:
-      - Key: Name
-        Value: lab1-private-subnet
+        - Key: Name
+          Value: lab1-private-subnet
+
+  sglab1:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow SSH from specific user IP and HTTP traffic
+      GroupName: lab1-public-sg
+      VpcId: !Ref lab1VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref AllowedSshCidr
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+      SecurityGroupEgress:
+        - IpProtocol: "-1"
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: lab1-public-sg
+
+  privatesglab1:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow SSH and ICMP only from Public EC2
+      GroupName: lab1-private-sg
+      VpcId: !Ref lab1VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          SourceSecurityGroupId: !Ref sglab1
+        - IpProtocol: icmp
+          FromPort: -1
+          ToPort: -1
+          SourceSecurityGroupId: !Ref sglab1
+      SecurityGroupEgress:
+        - IpProtocol: "-1"
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: lab1-private-sg
+
+  igw:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: lab1-igw
+
+  attachigw:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref lab1VPC
+      InternetGatewayId: !Ref igw
+
+  EIP:
+    Type: AWS::EC2::EIP
+    DependsOn: attachigw
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: lab1-nat-eip
+
+  natgw:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt EIP.AllocationId
+      SubnetId: !Ref publicsubnet
+      Tags:
+        - Key: Name
+          Value: lab1-nat
+
+  privateRT:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref lab1VPC
+      Tags:
+        - Key: Name
+          Value: lab1-private-rt
+
+  privateRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref privateRT
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref natgw
+
+  privateSubnetAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref privatesubnet
+      RouteTableId: !Ref privateRT
+
+  publicRT:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref lab1VPC
+      Tags:
+        - Key: Name
+          Value: lab1-public-rt
+
+  publicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: attachigw
+    Properties:
+      RouteTableId: !Ref publicRT
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref igw
+
+  publicSubnetAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref publicsubnet
+      RouteTableId: !Ref publicRT
+
+  publicEC2:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: t3.micro
+      KeyName: !Ref KeyName
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          AssociatePublicIpAddress: true
+          SubnetId: !Ref publicsubnet
+          GroupSet:
+            - !Ref sglab1
+      Tags:
+        - Key: Name
+          Value: lab1-public-ec2
+
+  privateEC2:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: t3.micro
+      KeyName: !Ref KeyName
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          AssociatePublicIpAddress: false
+          SubnetId: !Ref privatesubnet
+          GroupSet:
+            - !Ref privatesglab1
+      Tags:
+        - Key: Name
+          Value: lab1-private-ec2
+
+Outputs:
+  VpcId:
+    Description: ID cua VPC
+    Value: !Ref lab1VPC
+  NatGatewayPublicIP:
+    Description: Public IP cua NAT Gateway
+    Value: !Ref EIP
+  PublicEC2PublicIP:
+    Description: Public IP cua Public EC2
+    Value: !GetAtt publicEC2.PublicIp
+  PrivateEC2PrivateIP:
+    Description: Private IP cua Private EC2
+    Value: !GetAtt privateEC2.PrivateIp
+  SshJumpCommand:
+    Description: Lenh SSH xuyen qua Public EC2 vao thang Private EC2
+    Value: !Sub "ssh -i ${KeyName}.pem -J ec2-user@${publicEC2.PublicIp} ec2-user@${privateEC2.PrivateIp}"

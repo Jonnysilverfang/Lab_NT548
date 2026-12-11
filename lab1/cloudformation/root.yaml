@@ -1,0 +1,82 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "NT548 Lab 01 - Root Stack ket noi 3 Modules: VPC, Security Groups, EC2"
+
+Parameters:
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Default: keylab1
+    Description: Key Pair de SSH vao EC2
+  AllowedSshCidr:
+    Type: String
+    Default: 171.250.165.144/32
+    Description: IP cua nguoi dung duoc phep SSH vao Public EC2
+  AvailabilityZone:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Default: ap-southeast-1a
+    Description: Availability Zone cho Subnets
+  VpcCidr:
+    Type: String
+    Default: 10.1.0.0/16
+  PublicSubnetCidr:
+    Type: String
+    Default: 10.1.1.0/24
+  PrivateSubnetCidr:
+    Type: String
+    Default: 10.1.2.0/24
+  InstanceType:
+    Type: String
+    Default: t3.micro
+
+Resources:
+  VpcModule:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./modules/vpc.yaml
+      Parameters:
+        VpcCidr: !Ref VpcCidr
+        PublicSubnetCidr: !Ref PublicSubnetCidr
+        PrivateSubnetCidr: !Ref PrivateSubnetCidr
+        AvailabilityZone: !Ref AvailabilityZone
+
+  SecurityGroupsModule:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./modules/security-groups.yaml
+      Parameters:
+        VpcId: !GetAtt VpcModule.Outputs.VpcId
+        AllowedSshCidr: !Ref AllowedSshCidr
+
+  Ec2Module:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./modules/ec2.yaml
+      Parameters:
+        KeyName: !Ref KeyName
+        InstanceType: !Ref InstanceType
+        PublicSubnetId: !GetAtt VpcModule.Outputs.PublicSubnetId
+        PrivateSubnetId: !GetAtt VpcModule.Outputs.PrivateSubnetId
+        PublicSgId: !GetAtt SecurityGroupsModule.Outputs.PublicSgId
+        PrivateSgId: !GetAtt SecurityGroupsModule.Outputs.PrivateSgId
+
+Outputs:
+  VpcId:
+    Description: ID cua VPC
+    Value: !GetAtt VpcModule.Outputs.VpcId
+  DefaultSecurityGroupId:
+    Description: ID cua Default Security Group
+    Value: !GetAtt VpcModule.Outputs.DefaultSecurityGroupId
+  NatGatewayPublicIP:
+    Description: Public IP cua NAT Gateway
+    Value: !GetAtt VpcModule.Outputs.NatGatewayPublicIP
+  PublicEC2PublicIP:
+    Description: Public IP cua Public EC2
+    Value: !GetAtt Ec2Module.Outputs.PublicEC2PublicIP
+  PrivateEC2PrivateIP:
+    Description: Private IP cua Private EC2
+    Value: !GetAtt Ec2Module.Outputs.PrivateEC2PrivateIP
+  SshToPublicCommand:
+    Description: Lenh SSH vao Public EC2
+    Value: !Sub "ssh -i ${KeyName}.pem ec2-user@${Ec2Module.Outputs.PublicEC2PublicIP}"
+  SshJumpToPrivateCommand:
+    Description: Lenh SSH xuyen qua Public EC2 vao thang Private EC2
+    Value: !Sub "ssh -i ${KeyName}.pem -J ec2-user@${Ec2Module.Outputs.PublicEC2PublicIP} ec2-user@${Ec2Module.Outputs.PrivateEC2PrivateIP}"
