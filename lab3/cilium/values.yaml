@@ -3,6 +3,15 @@
 kubeProxyReplacement: true
 k8sServicePort: 8443
 
+bpf:
+  masquerade: true
+  tproxy: true
+
+installIptablesRules: false
+
+socketLB:
+  hostNamespaceOnly: true
+
 operator:
   replicas: 1
 
