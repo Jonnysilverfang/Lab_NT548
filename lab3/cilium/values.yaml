@@ -7,7 +7,8 @@ bpf:
   masquerade: true
   tproxy: true
 
-installIptablesRules: false
+extraConfig:
+  prepend-iptables-chains: "false"
 
 socketLB:
   hostNamespaceOnly: true

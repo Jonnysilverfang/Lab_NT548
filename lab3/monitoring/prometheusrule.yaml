@@ -1,0 +1,40 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: nt548-custom-alert-rules
+  namespace: monitoring
+  labels:
+    release: kube-prom
+spec:
+  groups:
+    - name: nt548.microservices.and.node.rules
+      rules:
+        - alert: NT548MicroserviceDown
+          expr: kube_deployment_status_replicas_available{namespace="app"} == 0
+          for: 30s
+          labels:
+            severity: critical
+            team: nt548-devops
+          annotations:
+            summary: "Microservice {{ $labels.deployment }} bị sập hoàn toàn (0 replicas)"
+            description: "Deployment {{ $labels.deployment }} trong namespace {{ $labels.namespace }} không còn Pod nào hoạt động liên tục trong 30 giây."
+
+        - alert: NT548HighHttp5xxErrorRate
+          expr: sum by (service) (rate(http_requests_total{namespace="app", http_status=~"5.."}[1m])) > 0.1
+          for: 20s
+          labels:
+            severity: critical
+            team: nt548-devops
+          annotations:
+            summary: "Tỷ lệ lỗi HTTP 5xx cao trên dịch vụ {{ $labels.service }}"
+            description: "Dịch vụ {{ $labels.service }} đang trả lỗi HTTP 5xx với tốc độ {{ $value | printf \"%.2f\" }} req/s (vượt ngưỡng 0.1 req/s trong 20 giây)."
+
+        - alert: NT548NodeHighCPUUsage
+          expr: (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m]))) * 100 > 85
+          for: 1m
+          labels:
+            severity: warning
+            team: nt548-devops
+          annotations:
+            summary: "CPU của Node {{ $labels.instance }} vượt ngưỡng 85%"
+            description: "Mức sử dụng CPU trung bình trong 2 phút của Node {{ $labels.instance }} đang ở mức {{ $value | printf \"%.1f\" }}%."
