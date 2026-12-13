@@ -1,0 +1,59 @@
+# Helm Repository: https://prometheus-community.github.io/helm-charts
+# Helm Chart: prometheus-community/kube-prometheus-stack
+# Chart Version: 96.2.1 (App Version: v0.95.2)
+# Release Name: kube-prom
+# Namespace: monitoring
+# Luu y bao mat: Khong luu mat khau hay token truc tiep trong file values.yaml nay.
+
+fullnameOverride: "kube-prom"
+
+prometheusOperator:
+  enabled: true
+
+nodeExporter:
+  enabled: truec
+
+kubeStateMetrics:
+  enabled: true
+
+prometheus:
+  enabled: true
+  prometheusSpec:
+    retention: 3d
+    # Cho phep Prometheus quet ServiceMonitor & PrometheusRule o moi namespace khi co label release: kube-prom
+    serviceMonitorSelectorNilUsesHelmValues: true
+    serviceMonitorNamespaceSelector: {}
+    ruleSelectorNilUsesHelmValues: true
+    ruleNamespaceSelector: {}
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+
+alertmanager:
+  enabled: true
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi
+
+grafana:
+  enabled: true
+  # Lay tai khoan admin tu Kubernetes Secret thay vi ghi mat khau vao values.yaml
+  admin:
+    existingSecret: "grafana-admin-secret"
+    userKey: "admin-user"
+    passwordKey: "admin-password"
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL

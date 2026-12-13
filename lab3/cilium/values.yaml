@@ -1,0 +1,19 @@
+# Helm Chart: cilium/cilium
+# Chart Version: 1.20.5
+kubeProxyReplacement: true
+k8sServicePort: 8443
+
+operator:
+  replicas: 1
+
+l2announcements:
+  enabled: true
+
+externalIPs:
+  enabled: true
+
+ingressController:
+  enabled: true
+  default: true
+  loadbalancerMode: shared
+  enforceHttps: true

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cilium-helm-bootstrap
+  namespace: kube-system
+data:
+  cni: "cilium-managed-by-helm"
