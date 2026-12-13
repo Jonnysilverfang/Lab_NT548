@@ -1,0 +1,12 @@
+project:
+  name: nt548-lab2-taskcat
+  regions:
+    - ap-southeast-1
+
+tests:
+  lab2-cfn-test:
+    template: ./template.yaml
+    parameters:
+      KeyName: keylab1
+      AllowedSshCidr: 171.250.165.144/32
+      AvailabilityZone: ap-southeast-1a

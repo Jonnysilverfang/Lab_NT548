@@ -1,0 +1,25 @@
+version: 0.2
+
+env:
+  variables:
+    GIT_PYTHON_REFRESH: "quiet"
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.12
+    commands:
+      - pip install --upgrade pip
+      - pip install "setuptools<81" cfn-lint taskcat
+  pre_build:
+    commands:
+      - echo "=== [1/2] Kiem tra cu phap CloudFormation voi cfn-lint ==="
+      - cfn-lint template.yaml
+  build:
+    commands:
+      - echo "=== [2/2] Kiem thu trien khai tu dong CloudFormation voi Taskcat ==="
+      - taskcat test run
+
+artifacts:
+  files:
+    - template.yaml
