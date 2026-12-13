@@ -14,3 +14,4 @@ terraform.rc
 *.pem
 *.key
 packaged.yaml
+kubeconfig*.yaml

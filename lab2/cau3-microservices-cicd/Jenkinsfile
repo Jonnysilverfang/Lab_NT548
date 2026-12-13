@@ -1,0 +1,74 @@
+pipeline {
+    agent any
+
+    environment {
+        USER_IMAGE  = 'docker.io/nt548/user-service:latest'
+        ORDER_IMAGE = 'docker.io/nt548/order-service:latest'
+        SONAR_URL   = 'http://sonarqube:9000'
+        KUBECONFIG  = '/var/jenkins_kube/kubeconfig.yaml'
+    }
+
+    stages {
+        stage('1. Unit Tests') {
+            steps {
+                dir('lab2/cau3-microservices-cicd') {
+                    sh '''
+                        /opt/test-venv/bin/pytest services/user-service/test_app.py -v
+                        /opt/test-venv/bin/pytest services/order-service/test_app.py -v
+                    '''
+                }
+            }
+        }
+
+        stage('2. SonarQube Code Quality') {
+            steps {
+                dir('lab2/cau3-microservices-cicd') {
+                    withCredentials([string(credentialsId: 'sonarqube-token', variable: 'SONAR_TOKEN')]) {
+                        sh '''
+                            sonar-scanner \
+                              -Dsonar.host.url=${SONAR_URL} \
+                              -Dsonar.token=${SONAR_TOKEN}
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('3. Build Docker Images') {
+            steps {
+                dir('lab2/cau3-microservices-cicd') {
+                    sh '''
+                        docker build -t ${USER_IMAGE} services/user-service
+                        docker build -t ${ORDER_IMAGE} services/order-service
+                    '''
+                }
+            }
+        }
+
+        stage('4. Trivy Security Scan') {
+            steps {
+                sh '''
+                    trivy image --severity HIGH,CRITICAL --exit-code 0 ${USER_IMAGE}
+                    trivy image --severity HIGH,CRITICAL --exit-code 0 ${ORDER_IMAGE}
+                '''
+            }
+        }
+
+        stage('5. Deploy to Kubernetes') {
+            steps {
+                dir('lab2/cau3-microservices-cicd') {
+                    sh '''
+                        docker save ${USER_IMAGE} | docker exec -i lab2 ctr -n k8s.io images import -
+                        docker save ${ORDER_IMAGE} | docker exec -i lab2 ctr -n k8s.io images import -
+
+                        kubectl apply -f k8s/
+                        kubectl rollout restart deployment/user-service deployment/order-service
+                        kubectl rollout status deployment/user-service --timeout=90s
+                        kubectl rollout status deployment/order-service --timeout=90s
+                        kubectl get pods,svc -o wide
+                    '''
+                }
+            }
+        }
+    }
+}
